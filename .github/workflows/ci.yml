@@ -10,15 +10,22 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
 
+  # Job 1: Source Code Security
   security-scan:
     name: Source Code Security
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
 
     steps:
-      - name: Checkout Full Repository
-        uses: actions/checkout@v6
+      - name: Checkout Repository
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -27,64 +34,62 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: maven
-
-      - name: Scan Maven Dependencies
-        run: |
-          ./mvnw -B org.owasp:dependency-check-maven:13.1.0:check \
-            -DfailBuildOnCVSS=7 \
-            -Dformat=HTML
-
-      - name: Upload Dependency Scan Report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: dependency-security-report
-          path: target/dependency-check-report.html
-          if-no-files-found: warn
-
+  # Job 2: Build, Test, Image Scan and Push
   build:
-    name: Build Spring PetClinic
+    name: Build, Test and Secure Docker Image
     runs-on: ubuntu-latest
     needs: [security-scan]
-    steps:
-      # 1. Checkout source code
-      - name: Checkout source code
-        uses: actions/checkout@v4
 
-      # 2. Setup Java 17
+    steps:
+      # 1. Get source code
+      - name: Checkout Source Code
+        uses: actions/checkout@v7
+
+      # 2. Install Java 17
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
           cache: maven
 
-      # 3. Build application using Maven
-      - name: Build application
-        run: ./mvnw -B clean package -DskipTests
+      # 3. Build application and run tests
+      - name: Build and Test Application
+        run: ./mvnw -B clean verify
 
-      # 4. Upload JAR artifact
-      - name: Upload JAR artifact
-        uses: actions/upload-artifact@v4
+      # 4. Save JAR artifact
+      - name: Upload JAR Artifact
+        uses: actions/upload-artifact@v7
         with:
           name: petclinic-jar
           path: target/*.jar
+          if-no-files-found: error
 
-      # 5. Login to Docker Hub
+      # 5. Build Docker image locally on runner
+      - name: Build Docker Image
+        run: |
+          docker build \
+            -t petclinic:${{ github.sha }} .
+
+      # 6. Scan Docker image using Grype
+      - name: Scan Image with Grype
+        uses: anchore/scan-action@v7
+        with:
+          image: petclinic:${{ github.sha }}
+          fail-build: true
+          severity-cutoff: high
+          cache-db: true
+          output-format: table
+
+      # 7. Login to Docker Hub (push only)
       - name: Login to Docker Hub
         if: github.event_name == 'push'
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # 6. Generate Docker Tag (1 to 5)
+      # 8. Generate Docker tag (1 to 5)
       - name: Generate Docker Tag
         if: github.event_name == 'push'
         id: tag
@@ -93,11 +98,11 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "Generated Docker Tag: $TAG"
 
-      # 7. Build and Push Docker Image
-      - name: Build and Push Docker Image
+      # 9. Push only the scanned image
+      - name: Push Scanned Image
         if: github.event_name == 'push'
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: true
-          tags: abdoomohamed/spring-petclinic:${{ steps.tag.outputs.tag }}
+        run: |
+          docker tag petclinic:${{ github.sha }} \
+            abdoomohamed/spring-petclinic:${{ steps.tag.outputs.tag }}
+
+          docker push abdoomohamed/spring-petclinic:${{ steps.tag.outputs.tag }}
