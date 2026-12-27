@@ -135,20 +135,11 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # 12. Generate Docker tag (1 to 5)
-      - name: Generate Docker Tag
-        if: github.event_name == 'push'
-        id: tag
-        run: |
-          TAG=$(( ( ${{ github.run_number }} - 1 ) % 5 + 1 ))
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "Generated Docker Tag: $TAG"
-
-      # 13. Push only the scanned image
+      # 12. Push only the scanned image
       - name: Push Scanned Image
         if: github.event_name == 'push'
         run: |
           docker tag petclinic:${{ github.sha }} \
-            abdoomohamed/spring-petclinic:${{ steps.tag.outputs.tag }}
+            abdoomohamed/spring-petclinic:${{ github.sha }}
 
-          docker push abdoomohamed/spring-petclinic:${{ steps.tag.outputs.tag }}
+          docker push abdoomohamed/spring-petclinic:${{ github.sha }}
