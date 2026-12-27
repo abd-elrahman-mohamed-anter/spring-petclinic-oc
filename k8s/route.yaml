@@ -1,0 +1,13 @@
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: petclinic-app-route
+  labels:
+    app: petclinic
+    component: application
+spec:
+  to:
+    kind: Service
+    name: petclinic-app-svc
+  port:
+    targetPort: http
