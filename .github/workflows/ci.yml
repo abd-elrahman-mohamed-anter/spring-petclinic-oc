@@ -1,5 +1,5 @@
 
-name: PetClinic CI-CD
+name: PetClinic CI
 
 on:
   push:
@@ -143,4 +143,3 @@ jobs:
             abdoomohamed/spring-petclinic:${{ github.sha }}
 
           docker push abdoomohamed/spring-petclinic:${{ github.sha }}
-

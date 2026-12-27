@@ -1,0 +1,15 @@
+
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: grafana
+  namespace: abdoomo-dev
+spec:
+  to:
+    kind: Service
+    name: grafana
+  port:
+    targetPort: web
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
