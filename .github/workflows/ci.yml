@@ -33,8 +33,7 @@ jobs:
         uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-           - name: Setup Python for Semgrep
+      - name: Setup Python for Semgrep
         uses: actions/setup-python@v6
         with:
           python-version: '3.x'
@@ -44,7 +43,6 @@ jobs:
 
       - name: Semgrep SAST Scan
         run: semgrep scan --config p/java --error .
-
   # Job 2: Build, Test, Image Scan and Push
   build:
     name: Build, Test and Secure Docker Image
