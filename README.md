@@ -10,20 +10,21 @@ A hands-on DevOps and DevSecOps project that builds a complete delivery workflow
 
 ---
 
-## Project at a Glance
+## Implementation Results
 
-| Area | Implementation |
+| Area | Observed result |
 |---|---|
-| Application | Spring PetClinic (Java 17 / Spring Boot) |
-| Containerization | Multi-stage Dockerfile, Java 17 JRE Alpine runtime |
-| CI / CD | GitHub Actions, two separate workflows |
-| Source code security | Gitleaks, Semgrep |
-| Dynamic security testing | OWASP ZAP Baseline |
-| Image scanning | Grype |
-| Registry and versioning | Docker Hub, Git commit SHA tags |
-| Platform | Red Hat OpenShift |
-| Database and storage | PostgreSQL on a PersistentVolumeClaim |
-| Monitoring | Actuator, Micrometer, Prometheus, Grafana |
+| CI | Successful build, tests and security checks |
+| CD | Successful application and monitoring deployment |
+| Publishing | SHA-tagged image on Docker Hub |
+| Application | 2/2 replicas running |
+| PostgreSQL | Running with a Bound PVC |
+| Prometheus | 2/2 application targets UP |
+| Grype (local scan of `latest`) | 0 Critical, 0 High, 12 Medium |
+
+Results observed at the time of testing, shown in the screenshots in this README.
+
+---
 
 ## What I Designed and Implemented
 
@@ -135,7 +136,7 @@ Each image can be traced to the exact commit it was built from.
 
 ## 3. Continuous Deployment
 
-Deployment is a separate `workflow_dispatch` workflow.
+Deployment is a separate `workflow_dispatch` workflow. I didn't want every green build to deploy itself.
 
 ### Why separate CI and CD?
 
@@ -170,22 +171,6 @@ Deployment is a separate `workflow_dispatch` workflow.
 
 ![All workflows](docs/screenshots/oc-spring/all-workflows.png)
 *Workflow run history.*
-
----
-
-## Implementation Results
-
-| Area | Observed result |
-|---|---|
-| CI | Successful build, tests and security checks |
-| CD | Successful application and monitoring deployment |
-| Publishing | SHA-tagged image on Docker Hub |
-| Application | 2/2 replicas running |
-| PostgreSQL | Running with a Bound PVC |
-| Prometheus | 2/2 application targets UP |
-| Grype (local scan of `latest`) | 0 Critical, 0 High, 12 Medium |
-
-Results observed at the time of testing, shown in the screenshots in this README.
 
 ---
 
@@ -226,7 +211,7 @@ The four tools cover different areas: exposed secrets, source code, the running 
 
 ### Vulnerability remediation
 
-Grype reported High and Critical findings in the embedded Tomcat dependency. Instead of lowering the threshold or disabling the check, I upgraded Tomcat to `11.0.30` through Maven.
+Grype reported High and Critical findings in the embedded Tomcat dependency. Instead of lowering the threshold or disabling the check, I upgraded Tomcat to `11.0.30` through Maven. Lowering the threshold for a green build is how vulnerable images ship.
 
 ![Grype scan](docs/screenshots/oc-spring/grypelocal.png)
 
@@ -326,25 +311,18 @@ Open <http://localhost:8080>. This uses the in-memory H2 database.
 | [Grafana](docs/monitoring/grafana.md) | Data source and dashboard |
 | [Troubleshooting](docs/troubleshooting/troubleshooting.md) | Common issues |
 
-## 11. Future Improvements
+## 11. What's Next
 
-- Readiness, liveness and startup probes for the application.
-- Persistent storage for Prometheus and Grafana.
-- Grafana dashboards as code.
-- Alerting rules and notifications.
-- Kubernetes workload resource monitoring.
-- Secured monitoring endpoints and externally exposed services.
-- Automated rollback.
-- Image signing and provenance verification.
-- Recurring vulnerability checks.
+In the order I would do it:
+
+1. **Health probes** for the application. A successful rollout only proves the container started, not that it can serve traffic.
+2. **Alerting and secured monitoring**, so failures reach someone and metrics are not open to anyone.
+3. **Durable monitoring:** persistent storage for Prometheus and Grafana, and the dashboard as code.
+4. **GitOps and secrets:** Argo CD instead of `oc` from GitHub Actions, and Vault or External Secrets for rotation.
+5. **Supply chain:** image signing, provenance, recurring rescans and automated rollback.
+6. **Helm and Terraform.** Helm would stop the hardcoding of namespace and image tag. I haven't used Terraform in this project yet.
 
 ---
-
-## Key Takeaways
-
-This project gave me practical experience connecting build systems, container images, security scanners, OpenShift authentication, Kubernetes networking, persistent storage, Prometheus discovery and Grafana provisioning into one path from source code to a deployed, monitored application.
-
-The main achievement is not deploying a sample application, but connecting these parts into a repeatable workflow that produces a versioned, security-scanned, deployed and monitored workload.
 
 **Repository:** [spring-petclinic-oc](https://github.com/abd-elrahman-mohamed-anter/spring-petclinic-oc)  
 **Container image:** [Docker Hub](https://hub.docker.com/r/abdoomohamed/spring-petclinic)
