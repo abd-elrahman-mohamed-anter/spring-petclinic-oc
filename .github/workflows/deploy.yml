@@ -1,0 +1,104 @@
+
+name: PetClinic CD - Manual Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Docker image SHA tag to deploy"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to OpenShift
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Checkout Kubernetes manifests
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      # 2. Install OpenShift CLI
+      - name: Install OpenShift CLI
+        uses: redhat-actions/openshift-tools-installer@v1
+        with:
+          oc: "4"
+
+      # 3. Login to OpenShift
+      - name: Login to OpenShift
+        uses: redhat-actions/oc-login@v1
+        with:
+          openshift_server_url: ${{ secrets.OPENSHIFT_SERVER }}
+          openshift_token: ${{ secrets.OPENSHIFT_TOKEN }}
+          namespace: ${{ secrets.OPENSHIFT_NAMESPACE }}
+
+      # 4. Verify connection
+      - name: Verify OpenShift Access
+        run: |
+          oc whoami
+          oc project
+
+      # 5. Validate image tag
+      - name: Validate Image SHA
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          if [[ ! "$IMAGE_TAG" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Invalid image SHA"
+            exit 1
+          fi
+
+      # 6. Configure PostgreSQL Secret
+      - name: Configure PostgreSQL Secret
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+        run: |
+          test -n "$POSTGRES_PASSWORD" || {
+            echo "POSTGRES_PASSWORD is missing"
+            exit 1
+          }
+
+          oc create secret generic petclinic-postgres-secret \
+            --from-literal=POSTGRES_DB=petclinic \
+            --from-literal=POSTGRES_USER=petclinic \
+            --from-literal=POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
+            --dry-run=client -o yaml | oc apply -f -
+
+      # 7. Deploy PostgreSQL
+      - name: Deploy PostgreSQL
+        run: |
+          oc apply -f k8s/postgres/pvc.yaml
+          oc apply -f k8s/postgres/service.yaml
+          oc apply -f k8s/postgres/deployment.yaml
+
+          oc rollout status deployment/petclinic-postgres \
+            --timeout=5m
+
+      # 8. Deploy PetClinic
+      - name: Deploy PetClinic
+        run: |
+          oc apply -f k8s/petclinic/service.yaml
+          oc apply -f k8s/petclinic/deployment.yaml
+          oc apply -f k8s/route.yaml
+
+      # 9. Set existing Docker image
+      - name: Update Application Image
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          oc set image deployment/petclinic-app-deployment \
+            petclinic=docker.io/abdoomohamed/spring-petclinic:${IMAGE_TAG}
+
+      # 10. Verify Deployment
+      - name: Verify Deployment
+        run: |
+          oc rollout status deployment/petclinic-app-deployment \
+            --timeout=5m
+
+          oc get pods
+          oc get svc
+          oc get route petclinic-app-route
