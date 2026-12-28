@@ -211,7 +211,22 @@ The four tools cover different areas: exposed secrets, source code, the running 
 
 ### Vulnerability remediation
 
-Grype reported High and Critical findings in the embedded Tomcat dependency. Instead of lowering the threshold or disabling the check, I upgraded Tomcat to `11.0.30` through Maven. Lowering the threshold for a green build is how vulnerable images ship.
+The Grype gate (High and above) blocked the build on findings in both the Java dependencies and the Alpine packages. I fixed them instead of lowering the threshold or disabling the check.
+
+| Component | Vulnerable version | Severity | CVEs recorded | What I did |
+|---|---|---|---|---|
+| Tomcat Embed Core | 11.0.27 | High / Critical | CVE-2026-106012 and others | Traced it in the Maven dependency tree as a transitive Spring Boot dependency, moved Spring Boot from 4.2.0 to 4.2.1 and set `tomcat.version` to 11.0.30 |
+| BusyBox | 1.37.0-r31 | High | CVE-2026-38753, CVE-2026-38754, CVE-2026-38755 | Upgraded Alpine packages at build time (`apk upgrade --no-cache`) |
+| OpenSSL | 3.5.9-r1 | High | CVE-2026-107493 | Upgraded Alpine packages at build time |
+
+The runtime stage also removes GnuPG, which the application does not need.
+
+The Coreutils 9.11-r0 findings are Medium, below the threshold, and are still open.
+
+![Grype scan before the fix](docs/screenshots/oc-spring/critical-high.png)
+*Before: High and Critical findings in Tomcat 11.0.27.*
+
+*After the upgrade: only Medium findings remain.*
 
 ![Grype scan](docs/screenshots/oc-spring/grypelocal.png)
 
@@ -260,7 +275,7 @@ Prometheus and Grafana use `emptyDir`, so metrics and the manually imported dash
 
 | Challenge | Investigation | Solution |
 |---|---|---|
-| High and Critical image findings | Traced them to the embedded Tomcat dependency | Upgraded to `11.0.30` through Maven and kept the Grype threshold |
+| High and Critical image findings (Tomcat, BusyBox, OpenSSL) | Traced Tomcat through the Maven dependency tree; the others were Alpine packages | Updated Spring Boot, Tomcat and Alpine packages, and kept the Grype threshold |
 | OpenShift login failed in GitHub Actions | Checked the inputs passed to the login action | Corrected the server URL input name |
 | Workflow rejected as invalid | Located an indentation error in the Semgrep steps | Fixed the YAML structure |
 | Exposing application metrics | Prometheus needs a metrics endpoint to scrape | Added Actuator and the Micrometer Prometheus registry |
