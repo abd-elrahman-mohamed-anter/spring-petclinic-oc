@@ -213,9 +213,9 @@ The four tools cover different areas: exposed secrets, source code, the running 
 
 The Grype gate (High and above) blocked the build on findings in both the Java dependencies and the Alpine packages. I fixed them instead of lowering the threshold or disabling the check.
 
-| Component | Vulnerable version | Severity | CVEs recorded | What I did |
+| Component | Vulnerable version | Severity | Findings | What I did |
 |---|---|---|---|---|
-| Tomcat Embed Core | 11.0.27 | High / Critical | CVE-2026-106012 and others | Traced it in the Maven dependency tree as a transitive Spring Boot dependency, moved Spring Boot from 4.2.0 to 4.2.1 and set `tomcat.version` to 11.0.30 |
+| Tomcat Embed Core | 11.0.27 | High / Critical | 25 (13 Critical, 12 High) | Traced it in the Maven dependency tree as a transitive Spring Boot dependency, moved Spring Boot from 4.2.0 to 4.2.1 and set `tomcat.version` to 11.0.30 |
 | BusyBox | 1.37.0-r31 | High | CVE-2026-38753, CVE-2026-38754, CVE-2026-38755 | Upgraded Alpine packages at build time (`apk upgrade --no-cache`) |
 | OpenSSL | 3.5.9-r1 | High | CVE-2026-107493 | Upgraded Alpine packages at build time |
 
